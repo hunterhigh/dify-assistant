@@ -1,6 +1,9 @@
 # Session 临时文件
 plugins/dify-workflow/session/
 
+# 生成的工作流输出
+output/*.yaml
+
 # macOS
 .DS_Store
 
