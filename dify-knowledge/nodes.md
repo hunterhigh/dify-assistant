@@ -68,12 +68,11 @@ data:
   desc: ""
   model:
     completion_params:
-      temperature: 0.7 # 0.0-2.0
-      top_p: 1.0
+      temperature: 1 # use 1 as default — it's safe across all models; check models.md for per-model restrictions
       max_tokens: 512 # optional
     mode: chat # 'chat' | 'completion'
-    name: gpt-4o # model name
-    provider: openai # provider name
+    name: gpt-4o # replace with user-selected model; look up provider in models.md
+    provider: openai # resolve from models.md based on model name
   prompt_template:
     - id: "uuid-here" # any unique string
       role: system # 'system' | 'user' | 'assistant'
@@ -159,9 +158,9 @@ data:
   desc: ""
   model:
     completion_params:
-      temperature: 0.3
+      temperature: 1 # use 1 as default; check models.md for per-model restrictions
     mode: chat
-    name: gpt-4o
+    name: gpt-4o # replace with user-selected model; look up provider in models.md
     provider: openai
   query_variable_selector: ["start", "query"]
   selected: false
@@ -271,6 +270,7 @@ Merges outputs from multiple branches into a single variable.
 data:
   advanced_settings:
     group_enabled: false
+    groups: [] # REQUIRED — Dify will reject import if this field is missing
   desc: ""
   output_type: string
   selected: false
@@ -319,9 +319,9 @@ data:
   instruction: "" # optional extraction hint
   model:
     completion_params:
-      temperature: 0.2
+      temperature: 1 # use 1 as default; check models.md for per-model restrictions
     mode: chat
-    name: gpt-4o
+    name: gpt-4o # replace with user-selected model; look up provider in models.md
     provider: openai
   parameters:
     - description: "The user name"

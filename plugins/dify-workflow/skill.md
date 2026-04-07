@@ -1,42 +1,72 @@
 ---
 name: dify-workflow
-description: Generate a Dify workflow YAML file from a natural language description. Runs a 4-agent pipeline: intent analysis → architecture design → DSL generation → validation. Output is a ready-to-import Dify workflow YAML file.
+description: 将自然语言描述转化为可直接导入 Dify 的工作流 YAML 配置文件。运行 4 个 Agent 流水线：需求分析 → 架构设计 → DSL 生成 → 校验。生成的 YAML 可直接通过 Dify Studio → Import DSL 导入。触发词：生成 Dify 工作流、创建 Dify workflow、dify工作流、/dify-workflow
 trigger: /dify-workflow
 ---
 
 # Dify Workflow Generator
 
-Converts a natural language description into a valid, importable Dify workflow YAML file.
-
-## How to Use
-
-```
-/dify-workflow <natural language description of the workflow you want>
-```
-
-Example:
-
-```
-/dify-workflow 帮我做一个 RAG 问答工作流，用户输入问题，从知识库检索后用 GPT-4o 回答，如果置信度低就回复"我不确定"
-```
+将自然语言描述转化为可直接导入 Dify 的工作流 YAML 文件。
 
 ---
 
-## Orchestration Logic
+## 执行前检查
 
-### Prerequisites Check
-
-Before starting, verify the knowledge base exists:
+验证知识库存在：
 
 ```bash
 ls "/Users/raozhiheng/Desktop/project/dify assisant/dify-knowledge/nodes.md"
 ```
 
-If the file is missing, stop and tell the user:
+如果文件不存在，停止并告知用户：
 
-> "Knowledge base not found at `dify-knowledge/`. Please ensure the project is set up correctly."
+> "知识库未找到，请确认项目已在 `/Users/raozhiheng/Desktop/project/dify assisant` 正确安装。"
 
-### Setup Session Directory
+---
+
+## 第零步：收集需求与选择模型
+
+### 1. 收集工作流描述
+
+如果用户已提供描述，直接使用。否则引导用户从三个维度描述：
+
+> 请描述你的工作流：
+>
+> - **输入**：用户提供什么？（文字/文件/选项）
+> - **处理**：中间经过哪些步骤？（LLM 生成/检索/判断/代码）
+> - **输出**：期望得到什么？（文本/结构化数据/多个结果）
+
+### 2. 询问模型选择
+
+根据工作流描述，给出推荐并让用户确认：
+
+> 你计划在 Dify 中使用哪个模型？
+>
+> 根据你的工作流类型，我的推荐是：
+>
+> **{推荐模型}** — {推荐理由，聚焦于输出质量，例如："中文创意写作能力强，长文本连贯性好，适合歌词/文案类生成"}
+>
+> 其他选项：
+>
+> - kimi-k2.5：中文内容创作首选
+> - claude-sonnet-4-6：逻辑推理、结构化输出
+> - gpt-4o：多语言、通用均衡
+> - deepseek-chat：推理与代码
+>
+> 请告诉我你想用的模型（输入模型名即可，也可直接回车确认推荐）。
+
+**推荐逻辑**（根据工作流描述判断）：
+
+- 中文内容生成（歌词/文案/故事/创作）→ 推荐 `kimi-k2.5`
+- 逻辑推理/数据处理/代码 → 推荐 `deepseek-chat`
+- RAG 问答/知识检索 → 推荐 `claude-sonnet-4-6`
+- 多语言或通用 → 推荐 `gpt-4o`
+
+等用户确认模型后，从 `dify-knowledge/models.md` 中查找对应的 provider 名称，记录为 `{SELECTED_MODEL}` 和 `{SELECTED_PROVIDER}`。
+
+---
+
+## 创建 Session 目录
 
 ```bash
 SESSION_DIR="/Users/raozhiheng/Desktop/project/dify assisant/plugins/dify-workflow/session/$(date +%Y%m%d_%H%M%S)"
@@ -44,87 +74,94 @@ mkdir -p "$SESSION_DIR"
 echo "Session: $SESSION_DIR"
 ```
 
-### Stage 1: Intent Analysis
+记录 `SESSION_DIR` 的实际值，后续所有步骤使用该具体路径。
 
-Tell the user: "🔍 Stage 1/4: Analyzing your requirements..."
+---
 
-Spawn a subagent with this prompt (replace `{USER_DESCRIPTION}` and `{SESSION_DIR}` with actual values):
+## Stage 1：需求分析
+
+告知用户：`🔍 Stage 1/4：正在分析需求...`
+
+使用 Agent 工具（将所有占位符替换为实际值）：
 
 ```
-You are the Intent Analyst agent for a Dify workflow generator.
+你是 Dify 工作流生成器的需求分析 Agent。
 
-The user wants to build a Dify workflow with this description:
+用户想要构建的 Dify 工作流描述如下：
 ---
 {USER_DESCRIPTION}
 ---
 
-Your full instructions are in:
+用户选定的模型：{SELECTED_MODEL}（provider: {SELECTED_PROVIDER}）
+
+你的完整操作指南在此文件中：
 /Users/raozhiheng/Desktop/project/dify assisant/plugins/dify-workflow/prompts/intent-analyst.md
 
-Read that file first, then follow the process described in it.
+请先读取该文件，然后按照其中的流程执行。
 
-Session directory: {SESSION_DIR}
-Write your output to: {SESSION_DIR}/intent.json
+Session 目录：{SESSION_DIR}
+将输出写入：{SESSION_DIR}/intent.json
 ```
 
-After the agent completes, verify `{SESSION_DIR}/intent.json` exists:
+验证 `{SESSION_DIR}/intent.json` 存在。如果缺失，用更强的模型重试一次。
 
-```bash
-ls "{SESSION_DIR}/intent.json"
-```
+---
 
-If missing, the agent failed — retry once with a more capable model.
+## Stage 2：架构设计
 
-### Stage 2: Workflow Architecture
+告知用户：`🏗️ Stage 2/4：正在设计工作流架构...`
 
-Tell the user: "🏗️ Stage 2/4: Designing workflow architecture..."
-
-Spawn a subagent with this prompt:
+使用 Agent 工具：
 
 ```
-You are the Workflow Architect agent for a Dify workflow generator.
+你是 Dify 工作流生成器的架构设计 Agent。
 
-Your full instructions are in:
+你的完整操作指南在此文件中：
 /Users/raozhiheng/Desktop/project/dify assisant/plugins/dify-workflow/prompts/architect.md
 
-Read that file first, then follow the process.
+请先读取该文件，然后按照其中的流程执行。
 
-Input: {SESSION_DIR}/intent.json
-Knowledge base root: /Users/raozhiheng/Desktop/project/dify assisant/dify-knowledge/
+输入文件：{SESSION_DIR}/intent.json
+知识库根目录：/Users/raozhiheng/Desktop/project/dify assisant/dify-knowledge/
 
-Write your output to: {SESSION_DIR}/design.json
+将输出写入：{SESSION_DIR}/design.json
 ```
 
-Verify `{SESSION_DIR}/design.json` exists after completion.
+验证 `{SESSION_DIR}/design.json` 存在。
 
-### Stage 3: DSL Generation
+---
 
-Tell the user: "⚙️ Stage 3/4: Generating Dify YAML..."
+## Stage 3：DSL 生成
 
-Spawn a subagent with this prompt:
+告知用户：`⚙️ Stage 3/4：正在生成 Dify YAML...`
+
+使用 Agent 工具：
 
 ```
-You are the DSL Generator agent for a Dify workflow generator.
+你是 Dify 工作流生成器的 DSL 生成 Agent。
 
-Your full instructions are in:
+你的完整操作指南在此文件中：
 /Users/raozhiheng/Desktop/project/dify assisant/plugins/dify-workflow/prompts/dsl-generator.md
 
-Read that file first, then follow the process.
+请先读取该文件，然后按照其中的流程执行。
 
-Input: {SESSION_DIR}/design.json
-Knowledge base root: /Users/raozhiheng/Desktop/project/dify assisant/dify-knowledge/
-Reference example: /Users/raozhiheng/Desktop/project/dify assisant/dify-knowledge/examples/rag-basic.yaml
+输入文件：{SESSION_DIR}/design.json
+意图文件：{SESSION_DIR}/intent.json（包含用户选定的模型和 provider）
+知识库根目录：/Users/raozhiheng/Desktop/project/dify assisant/dify-knowledge/
+参考示例：/Users/raozhiheng/Desktop/project/dify assisant/dify-knowledge/examples/rag-basic.yaml
 
-Write your output to: {SESSION_DIR}/workflow.yaml
+将输出写入：{SESSION_DIR}/workflow.yaml
 ```
 
-Verify `{SESSION_DIR}/workflow.yaml` exists after completion.
+验证 `{SESSION_DIR}/workflow.yaml` 存在。
 
-### Stage 4: Validation
+---
 
-Tell the user: "✅ Stage 4/4: Validating and finalizing..."
+## Stage 4：校验与交付
 
-First, run the machine validator:
+告知用户：`✅ Stage 4/4：正在校验并生成交付物...`
+
+先运行机器校验：
 
 ```bash
 cd "/Users/raozhiheng/Desktop/project/dify assisant/plugins/dify-workflow/scripts"
@@ -132,61 +169,74 @@ node validate-schema.js "{SESSION_DIR}/workflow.yaml" > "{SESSION_DIR}/schema-er
 cat "{SESSION_DIR}/schema-errors.json"
 ```
 
-Then spawn a validator subagent:
+再使用 Agent 工具运行 LLM 校验：
 
 ```
-You are the Validator agent for a Dify workflow generator.
+你是 Dify 工作流生成器的校验 Agent。
 
-Your full instructions are in:
+你的完整操作指南在此文件中：
 /Users/raozhiheng/Desktop/project/dify assisant/plugins/dify-workflow/prompts/validator.md
 
-Read that file first, then follow the process.
+请先读取该文件，然后按照其中的流程执行。
 
-Input YAML: {SESSION_DIR}/workflow.yaml
-Schema validation output: {SESSION_DIR}/schema-errors.json
-Knowledge base: /Users/raozhiheng/Desktop/project/dify assisant/dify-knowledge/
-Output directory: /Users/raozhiheng/Desktop/project/dify assisant/output/
+输入 YAML：{SESSION_DIR}/workflow.yaml
+意图文件：{SESSION_DIR}/intent.json
+设计文件：{SESSION_DIR}/design.json
+机器校验结果：{SESSION_DIR}/schema-errors.json
+知识库：/Users/raozhiheng/Desktop/project/dify assisant/dify-knowledge/
+输出目录：/Users/raozhiheng/Desktop/project/dify assisant/output/
 
-Write:
-1. Validation report → {SESSION_DIR}/validation-report.md
-2. Final YAML → /Users/raozhiheng/Desktop/project/dify assisant/output/{workflow-name}.yaml
-```
-
-### Retry Logic
-
-If the validation report shows FAILED status with non-manual errors:
-
-1. Read `{SESSION_DIR}/validation-report.md`
-2. Re-run Stage 3 with this additional context appended:
-   > "Previous generation attempt had these issues: {error list from report}. Fix all of these."
-3. Re-run Stage 4
-4. Maximum 3 total attempts (including the first)
-
-### Completion Message
-
-After successful validation, tell the user:
-
-```
-✅ Workflow generated successfully!
-
-📄 Output: output/{workflow-name}.yaml
-
-To import into Dify:
-1. Open your Dify workspace → Studio
-2. Create App → Import DSL file
-3. Select: output/{workflow-name}.yaml
-4. Review validation report for any manual steps needed:
-   session/{timestamp}/validation-report.md
+请将以下内容写入：
+1. 校验报告（含首次运行检查清单）→ {SESSION_DIR}/validation-report.md
+2. 最终 YAML → /Users/raozhiheng/Desktop/project/dify assisant/output/{workflow-name}.yaml
+3. 交付物报告 → /Users/raozhiheng/Desktop/project/dify assisant/output/{workflow-name}-report.md
 ```
 
 ---
 
-## File Locations
+## 重试逻辑
 
-| Purpose            | Path                                               |
-| ------------------ | -------------------------------------------------- |
-| Agent prompts      | `plugins/dify-workflow/prompts/`                   |
-| Knowledge base     | `dify-knowledge/`                                  |
-| Validation script  | `plugins/dify-workflow/scripts/validate-schema.js` |
-| Session temp files | `plugins/dify-workflow/session/{timestamp}/`       |
-| Final output       | `output/{workflow-name}.yaml`                      |
+如果校验报告显示 FAILED（且不全是 MANUAL 类型错误）：
+
+1. 读取 `{SESSION_DIR}/validation-report.md`
+2. 重新运行 Stage 3，在 prompt 中追加：
+   > "上次生成存在以下问题，请修正：{error list from report}"
+3. 重新运行 Stage 4
+4. 最多重试 3 次
+
+---
+
+## 完成消息
+
+成功后告知用户：
+
+```
+✅ Dify 工作流已生成！
+
+📄 工作流文件：output/{workflow-name}.yaml
+📋 交付物报告：output/{workflow-name}-report.md
+
+导入 Dify 步骤：
+1. 打开 Dify 工作台 → Studio
+2. 创建应用 → 导入 DSL 文件
+3. 选择：output/{workflow-name}.yaml
+
+运行前请查看：
+- 交付物报告了解设计思路和使用方式
+- 校验报告中的「首次运行前检查清单」确认模型和配置就绪：
+  plugins/dify-workflow/session/{timestamp}/validation-report.md
+```
+
+---
+
+## 文件位置参考
+
+| 用途             | 路径                                               |
+| ---------------- | -------------------------------------------------- |
+| Agent prompts    | `plugins/dify-workflow/prompts/`                   |
+| 知识库           | `dify-knowledge/`                                  |
+| 模型参考表       | `dify-knowledge/models.md`                         |
+| 校验脚本         | `plugins/dify-workflow/scripts/validate-schema.js` |
+| Session 临时文件 | `plugins/dify-workflow/session/{timestamp}/`       |
+| 最终 YAML        | `output/{workflow-name}.yaml`                      |
+| 交付物报告       | `output/{workflow-name}-report.md`                 |
