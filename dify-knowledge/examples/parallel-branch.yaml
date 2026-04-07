@@ -1,0 +1,244 @@
+app:
+  description: Parallel branch workflow example
+  icon: "\U0001F500"
+  icon_background: "#E4FBCC"
+  mode: workflow
+  name: Parallel Branch Example
+kind: app
+version: 0.1.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+          - local_file
+          - remote_url
+    opening_statement: ""
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ""
+      voice: ""
+  graph:
+    edges:
+      - data:
+          isInIteration: false
+          sourceType: start
+          targetType: llm
+        id: start-source-llm_a-target
+        selected: false
+        source: start
+        sourceHandle: source
+        target: llm_a
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          sourceType: start
+          targetType: llm
+        id: start-source-llm_b-target
+        selected: false
+        source: start
+        sourceHandle: source
+        target: llm_b
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          sourceType: llm
+          targetType: variable-aggregator
+        id: llm_a-source-aggregator-target
+        selected: false
+        source: llm_a
+        sourceHandle: source
+        target: aggregator
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          sourceType: llm
+          targetType: variable-aggregator
+        id: llm_b-source-aggregator-target
+        selected: false
+        source: llm_b
+        sourceHandle: source
+        target: aggregator
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          sourceType: variable-aggregator
+          targetType: end
+        id: aggregator-source-end-target
+        selected: false
+        source: aggregator
+        sourceHandle: source
+        target: end
+        targetHandle: target
+        type: custom
+        zIndex: 0
+    nodes:
+      - data:
+          desc: ""
+          selected: false
+          title: Start
+          type: start
+          variables:
+            - label: Topic
+              max_length: 256
+              options: []
+              required: true
+              type: text-input
+              variable: topic
+        height: 116
+        id: start
+        position:
+          x: 80
+          y: 282
+        positionAbsolute:
+          x: 80
+          y: 282
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          context:
+            enabled: false
+            variable_selector: []
+          desc: ""
+          model:
+            completion_params:
+              temperature: 0.7
+            mode: chat
+            name: gpt-4o
+            provider: openai
+          prompt_template:
+            - id: sys-a
+              role: system
+              text: Write a pros analysis for the given topic. Be concise and factual.
+            - id: usr-a
+              role: user
+              text: "Topic: {{#start.topic#}}"
+          selected: false
+          title: Pros Analysis
+          type: llm
+          variables: []
+          vision:
+            enabled: false
+        height: 128
+        id: llm_a
+        position:
+          x: 380
+          y: 132
+        positionAbsolute:
+          x: 380
+          y: 132
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          context:
+            enabled: false
+            variable_selector: []
+          desc: ""
+          model:
+            completion_params:
+              temperature: 0.7
+            mode: chat
+            name: gpt-4o
+            provider: openai
+          prompt_template:
+            - id: sys-b
+              role: system
+              text: Write a cons analysis for the given topic. Be concise and factual.
+            - id: usr-b
+              role: user
+              text: "Topic: {{#start.topic#}}"
+          selected: false
+          title: Cons Analysis
+          type: llm
+          variables: []
+          vision:
+            enabled: false
+        height: 128
+        id: llm_b
+        position:
+          x: 380
+          y: 432
+        positionAbsolute:
+          x: 380
+          y: 432
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          advanced_settings:
+            group_enabled: false
+          desc: ""
+          output_type: string
+          selected: false
+          title: Aggregator
+          type: variable-aggregator
+          variables:
+            - - llm_a
+              - text
+            - - llm_b
+              - text
+        height: 84
+        id: aggregator
+        position:
+          x: 680
+          y: 282
+        positionAbsolute:
+          x: 680
+          y: 282
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          desc: ""
+          outputs:
+            - value_selector:
+                - aggregator
+                - output
+              variable: combined_result
+          selected: false
+          title: End
+          type: end
+        height: 84
+        id: end
+        position:
+          x: 980
+          y: 282
+        positionAbsolute:
+          x: 980
+          y: 282
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244

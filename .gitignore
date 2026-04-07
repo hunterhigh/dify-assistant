@@ -1,0 +1,8 @@
+# Session 临时文件
+plugins/dify-workflow/session/
+
+# macOS
+.DS_Store
+
+# Node
+node_modules/

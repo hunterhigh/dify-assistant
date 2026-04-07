@@ -1,0 +1,263 @@
+app:
+  description: "根据主题、风格和情感基调，并行生成歌词与创作说明"
+  icon: "🎵"
+  icon_background: "#FFEAD5"
+  mode: workflow
+  name: 歌曲创作工作流
+kind: app
+version: 0.1.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+          - local_file
+          - remote_url
+    opening_statement: ""
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ""
+      voice: ""
+  graph:
+    edges:
+      - data:
+          isInIteration: false
+          sourceType: start
+          targetType: llm
+        id: start-source-llm_lyrics-target
+        selected: false
+        source: start
+        sourceHandle: source
+        target: llm_lyrics
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          sourceType: start
+          targetType: llm
+        id: start-source-llm_notes-target
+        selected: false
+        source: start
+        sourceHandle: source
+        target: llm_notes
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          sourceType: llm
+          targetType: variable-aggregator
+        id: llm_lyrics-source-variable_aggregator-target
+        selected: false
+        source: llm_lyrics
+        sourceHandle: source
+        target: variable_aggregator
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          sourceType: llm
+          targetType: variable-aggregator
+        id: llm_notes-source-variable_aggregator-target
+        selected: false
+        source: llm_notes
+        sourceHandle: source
+        target: variable_aggregator
+        targetHandle: target
+        type: custom
+        zIndex: 0
+      - data:
+          isInIteration: false
+          sourceType: variable-aggregator
+          targetType: end
+        id: variable_aggregator-source-end-target
+        selected: false
+        source: variable_aggregator
+        sourceHandle: source
+        target: end
+        targetHandle: target
+        type: custom
+        zIndex: 0
+    nodes:
+      - data:
+          desc: ""
+          selected: false
+          title: 开始
+          type: start
+          variables:
+            - label: 歌曲主题
+              max_length: 256
+              options: []
+              required: true
+              type: text-input
+              variable: theme
+            - label: 音乐风格
+              max_length: 128
+              options: []
+              required: true
+              type: text-input
+              variable: style
+            - label: 情感基调
+              max_length: 128
+              options: []
+              required: true
+              type: text-input
+              variable: emotion
+        height: 166
+        id: start
+        position:
+          x: 80
+          y: 282
+        positionAbsolute:
+          x: 80
+          y: 282
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          context:
+            enabled: false
+            variable_selector: []
+          desc: ""
+          model:
+            completion_params:
+              temperature: 1
+              max_tokens: 1024
+            mode: chat
+            name: kimi-k2.5
+            provider: moonshot
+          prompt_template:
+            - id: llm-lyrics-sys
+              role: system
+              text: "你是一位专业的歌词创作者。请严格按照以下结构输出歌词：\n\n【主歌 Verse 1】\n（歌词内容）\n\n【副歌 Chorus】\n（歌词内容）\n\n【主歌 Verse 2】\n（歌词内容）\n\n【副歌 Chorus】\n（歌词内容）\n\n【桥段 Bridge】\n（歌词内容）\n\n【副歌 Chorus】\n（歌词内容）\n\n要求：\n1. 每个段落必须标注名称\n2. 押韵自然，不刻意\n3. 语言风格和用词需与指定的音乐风格保持一致\n4. 情感表达贯穿全曲，符合指定情感基调\n5. 默认使用中文创作，除非主题或风格暗示其他语言"
+            - id: llm-lyrics-usr
+              role: user
+              text: "请根据以下信息创作一首完整歌词：\n\n歌曲主题：{{#start.theme#}}\n音乐风格：{{#start.style#}}\n情感基调：{{#start.emotion#}}"
+          selected: false
+          title: 生成歌词
+          type: llm
+          variables: []
+          vision:
+            enabled: false
+        height: 128
+        id: llm_lyrics
+        position:
+          x: 380
+          y: 102
+        positionAbsolute:
+          x: 380
+          y: 102
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          context:
+            enabled: false
+            variable_selector: []
+          desc: ""
+          model:
+            completion_params:
+              temperature: 1
+              max_tokens: 512
+            mode: chat
+            name: kimi-k2.5
+            provider: moonshot
+          prompt_template:
+            - id: llm-notes-sys
+              role: system
+              text: "你是一位专业的音乐创作者，擅长以创作者视角撰写创作说明。请从以下四个维度进行阐述：\n\n1. **主题诠释**：如何理解和诠释歌曲主题\n2. **情感表达**：如何通过歌词传递指定情感\n3. **风格体现**：用词、节奏和意象如何体现音乐风格\n4. **结构逻辑**：Verse/Chorus/Bridge 各段落的角色和衔接逻辑\n\n说明应针对实际创作内容，具体而非泛泛而谈。"
+            - id: llm-notes-usr
+              role: user
+              text: "请为以下歌曲创作一份创作说明：\n\n歌曲主题：{{#start.theme#}}\n音乐风格：{{#start.style#}}\n情感基调：{{#start.emotion#}}"
+          selected: false
+          title: 生成创作说明
+          type: llm
+          variables: []
+          vision:
+            enabled: false
+        height: 128
+        id: llm_notes
+        position:
+          x: 380
+          y: 462
+        positionAbsolute:
+          x: 380
+          y: 462
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          advanced_settings:
+            group_enabled: false
+            groups: []
+          desc: ""
+          output_type: string
+          selected: false
+          title: 合并输出
+          type: variable-aggregator
+          variables:
+            - - llm_lyrics
+              - text
+            - - llm_notes
+              - text
+        height: 84
+        id: variable_aggregator
+        position:
+          x: 680
+          y: 282
+        positionAbsolute:
+          x: 680
+          y: 282
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
+      - data:
+          desc: ""
+          outputs:
+            - value_selector:
+                - llm_lyrics
+                - text
+              variable: lyrics
+            - value_selector:
+                - llm_notes
+                - text
+              variable: notes
+          selected: false
+          title: 结束
+          type: end
+        height: 84
+        id: end
+        position:
+          x: 980
+          y: 282
+        positionAbsolute:
+          x: 980
+          y: 282
+        selected: false
+        sourcePosition: right
+        targetPosition: left
+        type: custom
+        width: 244
